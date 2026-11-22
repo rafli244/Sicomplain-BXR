@@ -79,4 +79,7 @@ class ReportAdapter(
         reports = newReports
         notifyDataSetChanged()
     }
+    fun getReportAt(position: Int): Report {
+        return reports[position]
+    }
 }

@@ -16,8 +16,13 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.example.benito_tia.data.AppDatabase
+import com.example.benito_tia.data.entity.ReportEntity
+import kotlinx.coroutines.launch
 
 class CreateReport : Fragment() {
+
 
     private lateinit var spinnerCategory: Spinner
     private lateinit var etDescription: EditText
@@ -44,7 +49,6 @@ class CreateReport : Fragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Inisialisasi komponen
         spinnerCategory = view.findViewById(R.id.spinnerCategory)
         etDescription = view.findViewById(R.id.etDescription)
         tvDescriptionCount = view.findViewById(R.id.tvDescriptionCount)
@@ -52,7 +56,7 @@ class CreateReport : Fragment() {
         btnAddPhoto = view.findViewById(R.id.btnAddPhoto)
         btnBack = view.findViewById(R.id.btnBack)
 
-        // Data kategori kerusakan
+        // Data kategori
         val categories = listOf(
             "Jalan Rusak",
             "Lampu Jalan",
@@ -89,6 +93,7 @@ class CreateReport : Fragment() {
 
         etDescription.addTextChangedListener(
             object : TextWatcher {
+
                 override fun beforeTextChanged(
                     s: CharSequence?,
                     start: Int,
@@ -121,47 +126,72 @@ class CreateReport : Fragment() {
             ).show()
         }
 
-        // Tombol lanjutkan
+        // Tombol simpan laporan ke Room Database
         btnSubmitReport.setOnClickListener {
+
             val description =
                 etDescription.text.toString().trim()
 
             val category =
                 spinnerCategory.selectedItem.toString()
 
+            // Validasi deskripsi
             if (description.isEmpty()) {
-                etDescription.error =
-                    "Deskripsi wajib diisi"
+                etDescription.error = "Deskripsi wajib diisi"
                 etDescription.requestFocus()
                 return@setOnClickListener
             }
 
-            // Simpan data laporan untuk demo
-            requireContext()
-                .getSharedPreferences(
-                    "SiComplaintPrefs",
-                    Context.MODE_PRIVATE
-                )
-                .edit()
-                .putString("lastReportCategory", category)
-                .putString("lastReportDescription", description)
-                .putString("lastReportStatus", "Laporan Dikirim")
-                .apply()
+            // Mencegah klik berulang
+            btnSubmitReport.isEnabled = false
 
-            Toast.makeText(
-                requireContext(),
-                "Informasi laporan berhasil disimpan",
-                Toast.LENGTH_SHORT
-            ).show()
+            // Membuat objek laporan
+            val report = ReportEntity(
+                title = "Laporan $category",
+                category = category,
+                description = description,
+                location = "Belum ditentukan",
+                status = "Menunggu"
+            )
 
-            // Pindah ke Fragment Reports
-            parentFragmentManager.beginTransaction()
-                .replace(
-                    R.id.fragmentContainer,
-                    Reports()
-                )
-                .addToBackStack(null)
-                .commit()
+            // Menyimpan ke database
+            val database = AppDatabase.getInstance(requireContext())
+
+            viewLifecycleOwner.lifecycleScope.launch {
+
+                try {
+                    database.reportDao().insertReport(report)
+
+                    if (!isAdded) return@launch
+
+                    Toast.makeText(
+                        requireContext(),
+                        "Laporan berhasil disimpan",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    // Pindah ke halaman Reports
+                    parentFragmentManager.beginTransaction()
+                        .replace(
+                            R.id.fragmentContainer,
+                            ReportList()
+                        )
+                        .addToBackStack(null)
+                        .commit()
+
+                } catch (e: Exception) {
+
+                    if (!isAdded) return@launch
+
+                    Toast.makeText(
+                        requireContext(),
+                        "Gagal menyimpan laporan: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+
+                    btnSubmitReport.isEnabled = true
+                }
+            }
         }
     }
 }
