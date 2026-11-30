@@ -1,7 +1,6 @@
 
 package com.example.benito_tia
 
-import android.content.Context
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -17,12 +16,12 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.example.benito_tia.data.AppDatabase
-import com.example.benito_tia.data.entity.ReportEntity
+import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 class CreateReport : Fragment() {
-
 
     private lateinit var spinnerCategory: Spinner
     private lateinit var etDescription: EditText
@@ -126,7 +125,7 @@ class CreateReport : Fragment() {
             ).show()
         }
 
-        // Tombol simpan laporan ke Room Database
+        // Tombol simpan laporan ke Supabase
         btnSubmitReport.setOnClickListener {
 
             val description =
@@ -145,28 +144,43 @@ class CreateReport : Fragment() {
             // Mencegah klik berulang
             btnSubmitReport.isEnabled = false
 
-            // Membuat objek laporan
-            val report = ReportEntity(
-                title = "Laporan $category",
-                category = category,
-                description = description,
-                location = "Belum ditentukan",
-                status = "Menunggu"
-            )
-
-            // Menyimpan ke database
-            val database = AppDatabase.getInstance(requireContext())
-
             viewLifecycleOwner.lifecycleScope.launch {
 
                 try {
-                    database.reportDao().insertReport(report)
+
+                    // Mengirim data ke Supabase
+                    SupabaseClient.client
+                        .from("reports")
+                        .insert(
+                            buildJsonObject {
+                                put(
+                                    "title",
+                                    JsonPrimitive("Laporan $category")
+                                )
+                                put(
+                                    "category",
+                                    JsonPrimitive(category)
+                                )
+                                put(
+                                    "description",
+                                    JsonPrimitive(description)
+                                )
+                                put(
+                                    "location",
+                                    JsonPrimitive("Belum ditentukan")
+                                )
+                                put(
+                                    "status",
+                                    JsonPrimitive("Menunggu")
+                                )
+                            }
+                        )
 
                     if (!isAdded) return@launch
 
                     Toast.makeText(
                         requireContext(),
-                        "Laporan berhasil disimpan",
+                        "Laporan berhasil disimpan ke Supabase",
                         Toast.LENGTH_SHORT
                     ).show()
 
