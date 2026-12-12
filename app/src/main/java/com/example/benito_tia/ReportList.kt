@@ -1,8 +1,8 @@
 
 package com.example.benito_tia
 
-import android.app.AlertDialog
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,24 +10,16 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.example.benito_tia.data.AppDatabase
+import com.example.benito_tia.data.remote.RetrofitClient
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class ReportList : Fragment() {
 
-
-
     private lateinit var reportAdapter: ReportAdapter
-    private lateinit var reports: List<Report>
-
-    private var selectedTab = 0
+    private var allReports: List<Report> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -56,22 +48,22 @@ class ReportList : Fragment() {
         val btnBack =
             view.findViewById<ImageView>(R.id.btnBackList)
 
-        // Inisialisasi RecyclerView
-        reports = emptyList()
-        reportAdapter = ReportAdapter(reports)
+        reportAdapter = ReportAdapter(emptyList())
 
         rvReports.layoutManager =
             LinearLayoutManager(requireContext())
 
         rvReports.adapter = reportAdapter
 
-        // Filter berdasarkan tab
+        // Mengambil data laporan dari Supabase
+        loadReports()
+
+        // Filter berdasarkan status
         tabLayout.addOnTabSelectedListener(
             object : TabLayout.OnTabSelectedListener {
 
                 override fun onTabSelected(tab: TabLayout.Tab) {
-                    selectedTab = tab.position
-                    filterReports()
+                    filterReports(tab.position)
                 }
 
                 override fun onTabUnselected(tab: TabLayout.Tab) {}
@@ -80,176 +72,93 @@ class ReportList : Fragment() {
             }
         )
 
-        // Aktifkan swipe to delete
-        setupSwipeToDelete(rvReports)
-
-        // Tombol kembali
         btnBack.setOnClickListener {
             (requireActivity() as MainActivity).openHome()
         }
-
-        // Ambil data dari Room
-        loadReports()
     }
 
-    // Mengambil data dari database
     private fun loadReports() {
-
-        val database =
-            AppDatabase.getInstance(requireContext())
 
         viewLifecycleOwner.lifecycleScope.launch {
 
             try {
-                val result =
-                    database.reportDao().getAllReports()
 
-                val dateFormat = SimpleDateFormat(
-                    "dd MMMM yyyy",
-                    Locale("id", "ID")
-                )
+                val response = RetrofitClient.api.getReports()
 
-                reports = result.map { entity ->
+                if (response.isSuccessful) {
 
-                    Report(
-                        title = entity.title,
-                        category = entity.category,
-                        date = dateFormat.format(
-                            Date(entity.createdAt)
-                        ),
-                        status = entity.status,
-                        id = entity.id
+                    val responseData = response.body().orEmpty()
+
+                    // Konversi ReportResponse menjadi Report
+                    allReports = responseData.map { item ->
+                        Report(
+                            title = item.title,
+                            category = item.category,
+                            date = item.created_at.substringBefore("T"),
+                            status = item.status
+                        )
+                    }
+
+                    // Tampilkan seluruh laporan
+                    reportAdapter.updateReports(allReports)
+
+                    Log.d(
+                        "SUPABASE_GET",
+                        "Berhasil mengambil ${allReports.size} laporan"
                     )
+
+                } else {
+
+                    val errorMessage =
+                        response.errorBody()?.string()
+
+                    Log.e(
+                        "SUPABASE_GET",
+                        "HTTP ${response.code()}: $errorMessage"
+                    )
+
+                    Toast.makeText(
+                        requireContext(),
+                        "Gagal mengambil laporan: ${response.code()}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
 
-                filterReports()
-
             } catch (e: Exception) {
+
+                Log.e(
+                    "SUPABASE_GET",
+                    "Error mengambil laporan",
+                    e
+                )
+
                 Toast.makeText(
                     requireContext(),
-                    "Gagal mengambil laporan: ${e.message}",
+                    "Terjadi kesalahan: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
         }
     }
 
-    // Filter laporan berdasarkan tab
-    private fun filterReports() {
+    private fun filterReports(position: Int) {
 
-        val filteredReports = when (selectedTab) {
+        val filteredReports = when (position) {
 
-            0 -> reports
+            0 -> allReports
 
-            1 -> reports.filter {
+            1 -> allReports.filter {
                 it.status == "Menunggu" ||
                         it.status == "Diproses"
             }
 
-            2 -> reports.filter {
+            2 -> allReports.filter {
                 it.status == "Selesai"
             }
 
-            else -> reports
+            else -> allReports
         }
 
         reportAdapter.updateReports(filteredReports)
-    }
-
-    // Mengaktifkan swipe pada kartu laporan
-    private fun setupSwipeToDelete(
-        recyclerView: RecyclerView
-    ) {
-
-        val swipeCallback =
-            object : ItemTouchHelper.SimpleCallback(
-                0,
-                ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-            ) {
-
-                override fun onMove(
-                    recyclerView: RecyclerView,
-                    viewHolder: RecyclerView.ViewHolder,
-                    target: RecyclerView.ViewHolder
-                ): Boolean {
-                    return false
-                }
-
-                override fun onSwiped(
-                    viewHolder: RecyclerView.ViewHolder,
-                    direction: Int
-                ) {
-
-                    val position =
-                        viewHolder.bindingAdapterPosition
-
-                    if (position == RecyclerView.NO_POSITION) {
-                        return
-                    }
-
-                    val report =
-                        reportAdapter.getReportAt(position)
-
-                    // Dialog konfirmasi
-                    AlertDialog.Builder(requireContext())
-                        .setTitle("Hapus Laporan?")
-                        .setMessage(
-                            "Apakah kamu yakin ingin menghapus laporan \"${report.title}\"?"
-                        )
-                        .setNegativeButton("Batal") { dialog, _ ->
-                            reportAdapter.notifyItemChanged(position)
-                            dialog.dismiss()
-                        }
-                        .setPositiveButton("Hapus") { dialog, _ ->
-                            deleteReport(report)
-                            dialog.dismiss()
-                        }
-                        .setOnCancelListener {
-                            reportAdapter.notifyItemChanged(position)
-                        }
-                        .show()
-                }
-            }
-
-        ItemTouchHelper(swipeCallback)
-            .attachToRecyclerView(recyclerView)
-    }
-
-    // Menghapus laporan dari Room Database
-    private fun deleteReport(report: Report) {
-
-        val database =
-            AppDatabase.getInstance(requireContext())
-
-        viewLifecycleOwner.lifecycleScope.launch {
-
-            try {
-                database.reportDao()
-                    .deleteReportById(report.id)
-
-                // Hapus dari daftar lokal
-                reports = reports.filterNot {
-                    it.id == report.id
-                }
-
-                // Perbarui RecyclerView
-                filterReports()
-
-                Toast.makeText(
-                    requireContext(),
-                    "Laporan berhasil dihapus",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-            } catch (e: Exception) {
-                reportAdapter.notifyDataSetChanged()
-
-                Toast.makeText(
-                    requireContext(),
-                    "Gagal menghapus laporan: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
     }
 }

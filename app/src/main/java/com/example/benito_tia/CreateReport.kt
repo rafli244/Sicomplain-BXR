@@ -20,7 +20,10 @@ import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-
+import android.util.Log
+import android.util.Log.e
+import com.example.benito_tia.data.model.ReportRequest
+import com.example.benito_tia.data.remote.RetrofitClient
 class CreateReport : Fragment() {
 
     private lateinit var spinnerCategory: Spinner
@@ -128,84 +131,70 @@ class CreateReport : Fragment() {
         // Tombol simpan laporan ke Supabase
         btnSubmitReport.setOnClickListener {
 
-            val description =
-                etDescription.text.toString().trim()
+            val description = etDescription.text.toString().trim()
+            val selectedCategory = spinnerCategory.selectedItem.toString()
 
-            val category =
-                spinnerCategory.selectedItem.toString()
-
-            // Validasi deskripsi
             if (description.isEmpty()) {
                 etDescription.error = "Deskripsi wajib diisi"
                 etDescription.requestFocus()
                 return@setOnClickListener
             }
 
-            // Mencegah klik berulang
             btnSubmitReport.isEnabled = false
 
             viewLifecycleOwner.lifecycleScope.launch {
 
                 try {
+                    val report = ReportRequest(
+                        title = selectedCategory,
+                        category = selectedCategory,
+                        description = description,
+                        location = "Belum ditentukan",
+                        status = "Menunggu"
+                    )
 
-                    // Mengirim data ke Supabase
-                    SupabaseClient.client
-                        .from("reports")
-                        .insert(
-                            buildJsonObject {
-                                put(
-                                    "title",
-                                    JsonPrimitive("Laporan $category")
-                                )
-                                put(
-                                    "category",
-                                    JsonPrimitive(category)
-                                )
-                                put(
-                                    "description",
-                                    JsonPrimitive(description)
-                                )
-                                put(
-                                    "location",
-                                    JsonPrimitive("Belum ditentukan")
-                                )
-                                put(
-                                    "status",
-                                    JsonPrimitive("Menunggu")
-                                )
-                            }
+                    val response = RetrofitClient.api.createReport(report)
+
+                    if (response.isSuccessful) {
+
+                        Toast.makeText(
+                            requireContext(),
+                            "Laporan berhasil disimpan",
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                        etDescription.text.clear()
+
+                    } else {
+
+                        val errorMessage = response.errorBody()?.string()
+
+                        Log.e(
+                            "SUPABASE",
+                            "Gagal menyimpan: ${response.code()} - $errorMessage"
                         )
 
-                    if (!isAdded) return@launch
-
-                    Toast.makeText(
-                        requireContext(),
-                        "Laporan berhasil disimpan ke Supabase",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                    // Pindah ke halaman Reports
-                    parentFragmentManager.beginTransaction()
-                        .replace(
-                            R.id.fragmentContainer,
-                            ReportList()
-                        )
-                        .addToBackStack(null)
-                        .commit()
+                        Toast.makeText(
+                            requireContext(),
+                            "Gagal menyimpan laporan: ${response.code()}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
 
                 } catch (e: Exception) {
 
-                    if (!isAdded) return@launch
+                    Log.e("SUPABASE", "Error: ${e.message}", e)
 
                     Toast.makeText(
                         requireContext(),
-                        "Gagal menyimpan laporan: ${e.message}",
+                        "Terjadi kesalahan: ${e.message}",
                         Toast.LENGTH_LONG
                     ).show()
 
+                } finally {
                     btnSubmitReport.isEnabled = true
                 }
             }
         }
     }
-}
+    }
