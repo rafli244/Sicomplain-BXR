@@ -65,22 +65,29 @@
 
         </LinearLayout>
 
-        <!-- MAP SECTION -->
+        <!-- MAP SECTION (OPENSTREETMAP WEBVIEW) -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="250dp"
+            android:layout_height="280dp"
             android:layout_marginTop="20dp"
-            android:background="@drawable/map"
-            android:clipToOutline="true">
+            android:background="@drawable/bg_card_white"
+            android:clipToOutline="true"
+            android:elevation="2dp">
 
-            <LinearLayout
+            <WebView
+                android:id="@+id/webViewMap"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:layout_height="match_parent" />
 
-            </LinearLayout>
+            <ProgressBar
+                android:id="@+id/progressBarMap"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="top"
+                android:max="100"
+                android:progressTint="@color/pine_green"
+                android:visibility="gone" />
         </FrameLayout>
 
         <!-- SECTION TITLE -->
