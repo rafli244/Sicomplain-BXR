@@ -8,13 +8,10 @@ import android.widget.BaseAdapter
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.example.benito_tia.data.AppDatabase
+import com.example.benito_tia.data.remote.RetrofitClient
 import com.example.benito_tia.databinding.ActivityNotificationBinding
 import com.example.benito_tia.databinding.ItemNotificationBinding
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 data class NotificationItem(
     val key: String,
@@ -55,11 +52,13 @@ class NotificationActivity : AppCompatActivity() {
     private fun loadNotifications() {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         lifecycleScope.launch {
-            val reports = AppDatabase.getInstance(this@NotificationActivity)
-                .reportDao()
-                .getAllReports()
+            val reports = try {
+                val response = RetrofitClient.api.getReports()
+                if (response.isSuccessful) response.body().orEmpty() else emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
 
-            val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
             val built = mutableListOf<NotificationItem>()
 
             reports.forEach { entity ->
@@ -69,7 +68,7 @@ class NotificationActivity : AppCompatActivity() {
                         key = key,
                         title = "Laporan ${entity.status}: ${entity.title}",
                         body = "Kategori ${entity.category} • Lokasi: ${entity.location.ifBlank { "-" }}",
-                        time = dateFormat.format(Date(entity.createdAt)),
+                        time = entity.created_at.substringBefore("T"),
                         reportId = entity.id,
                         isRead = prefs.getBoolean(key, false)
                     )

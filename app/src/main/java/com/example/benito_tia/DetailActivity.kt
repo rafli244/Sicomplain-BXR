@@ -10,12 +10,9 @@ import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.example.benito_tia.data.AppDatabase
+import com.example.benito_tia.data.remote.RetrofitClient
 import com.example.benito_tia.databinding.ActivityDetailBinding
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class DetailActivity : AppCompatActivity() {
 
@@ -36,9 +33,17 @@ class DetailActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            val entity = AppDatabase.getInstance(this@DetailActivity)
-                .reportDao()
-                .getReportById(reportId)
+            val entity = try {
+                val response = RetrofitClient.api.getReports()
+                if (response.isSuccessful) {
+                    response.body().orEmpty().firstOrNull { it.id == reportId }
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this@DetailActivity, "Gagal memuat detail: ${e.message}", Toast.LENGTH_SHORT).show()
+                null
+            }
 
             if (entity == null) {
                 Toast.makeText(this@DetailActivity, "Data laporan tidak tersedia", Toast.LENGTH_SHORT).show()
@@ -46,8 +51,7 @@ class DetailActivity : AppCompatActivity() {
                 return@launch
             }
 
-            val dateText = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale("id", "ID"))
-                .format(Date(entity.createdAt))
+            val dateText = entity.created_at.substringBefore("T")
 
             binding.tvDetailCategory.text = "Kategori: ${entity.category}"
             binding.tvDetailTitle.text = entity.title

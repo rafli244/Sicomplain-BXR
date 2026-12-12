@@ -14,7 +14,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.example.benito_tia.data.AppDatabase
+import com.example.benito_tia.data.remote.RetrofitClient
 import kotlinx.coroutines.launch
 
 class Profile : Fragment() {
@@ -101,9 +101,12 @@ class Profile : Fragment() {
 
     private fun refreshReportStats() {
         viewLifecycleOwner.lifecycleScope.launch {
-            val allReports = AppDatabase.getInstance(requireContext())
-                .reportDao()
-                .getAllReports()
+            val allReports = try {
+                val response = RetrofitClient.api.getReports()
+                if (response.isSuccessful) response.body().orEmpty() else emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
 
             val total = allReports.size
             val completed = allReports.count { it.status.equals("Selesai", ignoreCase = true) }
