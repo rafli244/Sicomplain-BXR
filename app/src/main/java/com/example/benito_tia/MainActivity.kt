@@ -151,4 +151,9 @@ class MainActivity : AppCompatActivity() {
         loadFragment(Map())
         setActiveMenu("peta")
     }
+
+    fun openReportList() {
+        loadFragment(ReportList())
+        setActiveMenu("laporan")
+    }
 }

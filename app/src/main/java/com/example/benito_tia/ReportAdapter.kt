@@ -10,7 +10,8 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class ReportAdapter(
-    private var reports: List<Report>
+    private var reports: List<Report>,
+    private val onItemClick: ((Report) -> Unit)? = null
 ) : RecyclerView.Adapter<ReportAdapter.ReportViewHolder>() {
 
     class ReportViewHolder(itemView: View) :
@@ -67,6 +68,10 @@ class ReportAdapter(
         holder.status.setTextColor(
             Color.parseColor(statusColors.second)
         )
+
+        holder.itemView.setOnClickListener {
+            onItemClick?.invoke(report)
+        }
     }
 
     // Menghitung jumlah laporan

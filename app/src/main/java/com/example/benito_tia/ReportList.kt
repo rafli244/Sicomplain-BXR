@@ -6,14 +6,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.benito_tia.data.AppDatabase
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -28,6 +32,9 @@ class ReportList : Fragment() {
     private lateinit var reports: List<Report>
 
     private var selectedTab = 0
+    private var searchQuery = ""
+    private var selectedChipStatus: String? = null
+    private var tvEmptyReports: TextView? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -56,9 +63,35 @@ class ReportList : Fragment() {
         val btnBack =
             view.findViewById<ImageView>(R.id.btnBackList)
 
+        val etSearch =
+            view.findViewById<EditText>(R.id.etSearchReports)
+
+        val chipGroup =
+            view.findViewById<ChipGroup>(R.id.chipGroupStatus)
+
+        tvEmptyReports =
+            view.findViewById(R.id.tvEmptyReports)
+
         // Inisialisasi RecyclerView
         reports = emptyList()
-        reportAdapter = ReportAdapter(reports)
+        reportAdapter = ReportAdapter(reports) { report ->
+            DetailActivity.open(requireContext(), report.id)
+        }
+
+        etSearch.doAfterTextChanged { text ->
+            searchQuery = text?.toString()?.trim().orEmpty()
+            filterReports()
+        }
+
+        chipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            selectedChipStatus = when (checkedIds.firstOrNull()) {
+                R.id.chipMenunggu -> "Menunggu"
+                R.id.chipDiproses -> "Diproses"
+                R.id.chipSelesai -> "Selesai"
+                else -> null
+            }
+            filterReports()
+        }
 
         rvReports.layoutManager =
             LinearLayoutManager(requireContext())
@@ -134,10 +167,10 @@ class ReportList : Fragment() {
         }
     }
 
-    // Filter laporan berdasarkan tab
+    // Filter laporan berdasarkan tab, search, dan chip status
     private fun filterReports() {
 
-        val filteredReports = when (selectedTab) {
+        val tabFiltered = when (selectedTab) {
 
             0 -> reports
 
@@ -153,7 +186,17 @@ class ReportList : Fragment() {
             else -> reports
         }
 
+        val filteredReports = tabFiltered.filter { report ->
+            val matchChip = selectedChipStatus == null ||
+                report.status.equals(selectedChipStatus, ignoreCase = true)
+            val matchQuery = searchQuery.isBlank() ||
+                report.title.contains(searchQuery, ignoreCase = true) ||
+                report.category.contains(searchQuery, ignoreCase = true)
+            matchChip && matchQuery
+        }
+
         reportAdapter.updateReports(filteredReports)
+        tvEmptyReports?.visibility = if (filteredReports.isEmpty()) View.VISIBLE else View.GONE
     }
 
     // Mengaktifkan swipe pada kartu laporan
