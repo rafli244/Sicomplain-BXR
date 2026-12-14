@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.benito_tia.data.remote.RetrofitClient
@@ -103,6 +104,36 @@ class DetailActivity : AppCompatActivity() {
                     )
                 }
                 startActivity(Intent.createChooser(shareIntent, "Bagikan Laporan"))
+            }
+
+            binding.btnDeleteReport.setOnClickListener {
+                AlertDialog.Builder(this@DetailActivity)
+                    .setTitle("Hapus Laporan?")
+                    .setMessage("Laporan \"${entity.title}\" akan dihapus permanen dari server.")
+                    .setNegativeButton("Batal", null)
+                    .setPositiveButton("Ya, Hapus") { _, _ ->
+                        deleteReportFromServer(entity.id)
+                    }
+                    .show()
+            }
+        }
+    }
+
+    private fun deleteReportFromServer(reportId: Int) {
+        binding.btnDeleteReport.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                val response = RetrofitClient.api.deleteReport("eq.$reportId")
+                if (response.isSuccessful) {
+                    Toast.makeText(this@DetailActivity, "Laporan berhasil dihapus", Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    binding.btnDeleteReport.isEnabled = true
+                    Toast.makeText(this@DetailActivity, "Gagal menghapus: ${response.code()}", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                binding.btnDeleteReport.isEnabled = true
+                Toast.makeText(this@DetailActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }

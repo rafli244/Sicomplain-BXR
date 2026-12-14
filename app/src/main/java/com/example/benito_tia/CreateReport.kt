@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import io.github.jan.supabase.postgrest.from
@@ -27,6 +28,7 @@ import com.example.benito_tia.data.remote.RetrofitClient
 class CreateReport : Fragment() {
 
     private lateinit var spinnerCategory: Spinner
+    private lateinit var etLocation: EditText
     private lateinit var etDescription: EditText
     private lateinit var tvDescriptionCount: TextView
     private lateinit var btnSubmitReport: Button
@@ -52,6 +54,7 @@ class CreateReport : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         spinnerCategory = view.findViewById(R.id.spinnerCategory)
+        etLocation = view.findViewById(R.id.etLocation)
         etDescription = view.findViewById(R.id.etDescription)
         tvDescriptionCount = view.findViewById(R.id.tvDescriptionCount)
         btnSubmitReport = view.findViewById(R.id.btnSubmitReport)
@@ -128,11 +131,18 @@ class CreateReport : Fragment() {
             ).show()
         }
 
-        // Tombol simpan laporan ke Supabase
+        // Tombol simpan laporan ke Supabase (Materi 05 Validasi + Materi 09 AlertDialog)
         btnSubmitReport.setOnClickListener {
 
+            val location = etLocation.text.toString().trim()
             val description = etDescription.text.toString().trim()
             val selectedCategory = spinnerCategory.selectedItem.toString()
+
+            if (location.isEmpty()) {
+                etLocation.error = "Lokasi wajib diisi"
+                etLocation.requestFocus()
+                return@setOnClickListener
+            }
 
             if (description.isEmpty()) {
                 etDescription.error = "Deskripsi wajib diisi"
@@ -140,32 +150,49 @@ class CreateReport : Fragment() {
                 return@setOnClickListener
             }
 
-            btnSubmitReport.isEnabled = false
+            AlertDialog.Builder(requireContext())
+                .setTitle("Kirim Laporan?")
+                .setMessage("Kategori: $selectedCategory\nLokasi: $location\n\nPastikan data laporan sudah benar.")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Ya, Kirim") { _, _ ->
+                    kirimLaporan(selectedCategory, location, description)
+                }
+                .show()
+        }
+    }
 
-            viewLifecycleOwner.lifecycleScope.launch {
+    private fun kirimLaporan(
+        selectedCategory: String,
+        location: String,
+        description: String
+    ) {
+        btnSubmitReport.isEnabled = false
 
-                try {
-                    val report = ReportRequest(
-                        title = selectedCategory,
-                        category = selectedCategory,
-                        description = description,
-                        location = "Belum ditentukan",
-                        status = "Menunggu"
-                    )
+        viewLifecycleOwner.lifecycleScope.launch {
 
-                    val response = RetrofitClient.api.createReport(report)
+            try {
+                val report = ReportRequest(
+                    title = selectedCategory,
+                    category = selectedCategory,
+                    description = description,
+                    location = location,
+                    status = "Menunggu"
+                )
 
-                    if (response.isSuccessful) {
+                val response = RetrofitClient.api.createReport(report)
 
-                        Toast.makeText(
-                            requireContext(),
-                            "Laporan berhasil disimpan",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                if (response.isSuccessful) {
 
-                        etDescription.text.clear()
+                    Toast.makeText(
+                        requireContext(),
+                        "Laporan berhasil disimpan",
+                        Toast.LENGTH_SHORT
+                    ).show()
 
-                    } else {
+                    etLocation.text.clear()
+                    etDescription.text.clear()
+
+                } else {
 
                         val errorMessage = response.errorBody()?.string()
 
@@ -196,5 +223,4 @@ class CreateReport : Fragment() {
                 }
             }
         }
-    }
     }

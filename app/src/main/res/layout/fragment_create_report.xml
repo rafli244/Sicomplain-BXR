@@ -246,6 +246,32 @@
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp" />
 
+            <!-- LOKASI -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Lokasi Kejadian"
+                android:textColor="#111111"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etLocation"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_report_rounded"
+                android:elevation="2dp"
+                android:hint="Contoh: Jl. Umban Sari depan PCR"
+                android:inputType="textCapWords"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:textColor="#222222"
+                android:textColorHint="#666666"
+                android:textSize="11sp" />
+
             <!-- DESKRIPSI -->
             <TextView
                 android:layout_width="wrap_content"
